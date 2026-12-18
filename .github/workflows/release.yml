@@ -1,0 +1,28 @@
+name: Release
+
+# Push a tag like v0.2.0 to build the app and attach Noctowl.dmg to a GitHub release.
+# Free for public repositories (GitHub-hosted macOS runners are included at no cost).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: ./build.sh
+      - name: Make DMG
+        run: |
+          mkdir dmg
+          cp -R build/Noctowl.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Noctowl -srcfolder dmg -ov -format UDZO Noctowl.dmg
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" Noctowl.dmg --generate-notes
