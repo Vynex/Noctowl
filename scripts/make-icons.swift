@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Generates Noctowl's icons: a crescent moon; "zz" in its hollow when asleep, an owl's eye when awake.
+// Generates Noctowl's icons: a crescent moon with an owl's eye in its hollow; slashed when disabled.
 //   swift scripts/make-icons.swift
 // Writes Resources/AppIcon.icns, Resources/MenuOn*.png, Resources/MenuOff*.png, images/icon.png
 import AppKit
@@ -23,16 +23,6 @@ let palettes: [(name: String, colors: [CGColor])] = [
 var selectedPalette = 3  // D Coral
 
 
-/// A "Z" made of a stroked polyline; (x, y) is its bottom-left corner.
-func zed(_ x: CGFloat, _ y: CGFloat, _ size: CGFloat, width: CGFloat) -> CGPath {
-    let p = CGMutablePath()
-    p.move(to: CGPoint(x: x, y: y + size))
-    p.addLine(to: CGPoint(x: x + size, y: y + size))
-    p.addLine(to: CGPoint(x: x, y: y))
-    p.addLine(to: CGPoint(x: x + size, y: y))
-    return p.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 4)
-}
-
 /// 256-unit coordinates (y up). The crescent uses the same construction as Bluesnooze's:
 /// a circle as tall as the canvas, minus a smaller circle up and to the right of it.
 func glyph(_ style: Style) -> CGPath {
@@ -40,14 +30,20 @@ func glyph(_ style: Style) -> CGPath {
         CGPath(ellipseIn: CGRect(x: cx - r, y: cy - r, width: 2 * r, height: 2 * r), transform: nil)
     }
     let moon = circle(142, 128, 128).subtracting(circle(217, 155, 100))
+    // Awake: an owl's eye, a thin ring around a large pupil.
+    let awake = moon.union(circle(190, 158, 40).subtracting(circle(190, 158, 30))).union(circle(190, 158, 19))
     switch style {
     case .menuOff:
-        // Asleep: two Z's (a little bolder than the app icon would need, to survive 18px).
-        return moon.union(zed(158, 108, 34, width: 17).union(zed(186, 172, 50, width: 17)))
+        // Disabled: the same icon with a diagonal slash, like macOS's own "slashed" symbols.
+        let line = CGMutablePath()
+        line.move(to: CGPoint(x: 28, y: 228))
+        line.addLine(to: CGPoint(x: 228, y: 28))
+        func stroke(_ width: CGFloat) -> CGPath {
+            line.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 4)
+        }
+        return awake.subtracting(stroke(16 + 2 * 9)).union(stroke(16))
     case .menuOn, .app:
-        // Awake: an owl's eye, a thin ring around a large pupil.
-        let ring = circle(190, 158, 40).subtracting(circle(190, 158, 30))
-        return moon.union(ring).union(circle(190, 158, 19))
+        return awake
     }
 }
 
