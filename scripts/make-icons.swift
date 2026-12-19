@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Generates Noctowl's icons: a crescent moon with "zzz" in its hollow (filled = awake, outline = asleep).
+// Generates Noctowl's icons: a crescent moon; "zz" in its hollow when asleep, an owl's eye when awake.
 //   swift scripts/make-icons.swift
 // Writes Resources/AppIcon.icns, Resources/MenuOn*.png, Resources/MenuOff*.png, images/icon.png
 import AppKit
@@ -40,13 +40,15 @@ func glyph(_ style: Style) -> CGPath {
         CGPath(ellipseIn: CGRect(x: cx - r, y: cy - r, width: 2 * r, height: 2 * r), transform: nil)
     }
     let moon = circle(142, 128, 128).subtracting(circle(217, 155, 100))
-    // Two Z's everywhere; the menu bar versions are drawn a little bolder so they survive 18px.
-    let zw: CGFloat = style == .app ? 13 : 17
-    let zzz = zed(158, 108, 34, width: zw).union(zed(186, 172, 50, width: zw))
-    let body = style == .menuOff
-        ? moon.copy(strokingWithWidth: 19, lineCap: .round, lineJoin: .round, miterLimit: 4)
-        : moon
-    return body.union(zzz)
+    switch style {
+    case .menuOff:
+        // Asleep: two Z's (a little bolder than the app icon would need, to survive 18px).
+        return moon.union(zed(158, 108, 34, width: 17).union(zed(186, 172, 50, width: 17)))
+    case .menuOn, .app:
+        // Awake: an owl's eye, a thin ring around a large pupil.
+        let ring = circle(190, 158, 40).subtracting(circle(190, 158, 30))
+        return moon.union(ring).union(circle(190, 158, 19))
+    }
 }
 
 func render(_ style: Style, px: Int, margin: CGFloat, palette: Int = selectedPalette) -> Data {
