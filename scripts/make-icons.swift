@@ -2,7 +2,7 @@
 // Generates Noctowl's icons: a crescent moon with an owl's eye in its hollow; slashed when disabled.
 //   swift scripts/make-icons.swift
 // Writes Resources/AppIcon.icns, Resources/MenuOn*.png, Resources/MenuOff*.png,
-// Resources/MenuFrame1-8*.png (slash animation) and images/icon.png
+// Resources/MenuFrame1-30*.png (slash animation) and images/icon.png
 import AppKit
 
 enum Style: Equatable { case app, menuOn, menuOff, slashing(Double) }
@@ -34,23 +34,44 @@ func glyph(_ style: Style) -> CGPath {
     // Awake: an owl's eye, a thin ring around a large pupil.
     let awake = moon.union(circle(190, 158, 40).subtracting(circle(190, 158, 30))).union(circle(190, 158, 19))
 
-    /// The same icon with a diagonal slash drawn `progress` of the way (0...1) from the top left
-    /// to the bottom right, with a gap cut around it, like macOS's own "slashed" symbols.
-    func slashed(_ progress: Double) -> CGPath {
+    func clamp01(_ x: Double) -> Double { min(max(x, 0), 1) }
+    func smooth(_ x: Double) -> Double { let c = clamp01(x); return c * c * (3 - 2 * c) }
+    func easeOut(_ x: Double) -> Double { 1 - pow(1 - clamp01(x), 3) }
+
+    /// The icon with a diagonal slash, `ms` milliseconds into the "turning off" animation
+    /// (nil = finished). Modelled on the system's slashed symbols: the gap opens first, the slash
+    /// draws quickly, overshoots a little and eases back, while the whole icon gives a small spring.
+    func slashed(_ ms: Double?) -> CGPath {
         let from = CGPoint(x: 28, y: 228), to = CGPoint(x: 228, y: 28)
-        let t = CGFloat(progress)
-        let line = CGMutablePath()
-        line.move(to: from)
-        line.addLine(to: CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))
-        func stroke(_ width: CGFloat) -> CGPath {
-            line.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 4)
+        var gap = 1.0, slash = 1.0, scale = 1.0
+        if let t = ms {
+            gap = easeOut((t - 15) / 40)
+            slash = t <= 20 ? 0 : t <= 120 ? smooth((t - 20) / 100) * 1.08 : t <= 220 ? 1.08 : 1.08 - 0.08 * smooth((t - 220) / 250)
+            scale = 1 - 0.09 * exp(-t / 160) * sin(2 * .pi * t / 300)
         }
-        return awake.subtracting(stroke(16 + 2 * 9)).union(stroke(16))
+        func line(_ reach: Double) -> CGMutablePath {
+            let l = CGMutablePath()
+            l.move(to: from)
+            l.addLine(to: CGPoint(x: from.x + (to.x - from.x) * reach, y: from.y + (to.y - from.y) * reach))
+            return l
+        }
+        func stroke(_ l: CGPath, _ width: CGFloat) -> CGPath {
+            l.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 4)
+        }
+        // The gap is cut just ahead of the slash tip, so it opens only where the line is about to go.
+        let haloReach = ms == nil ? 1.0 : slash > 0 ? min(1.08, max(slash, min(1, slash + 0.18))) : 0
+        let halo = stroke(line(haloReach), CGFloat(34 * gap))
+        var path = awake
+        if gap > 0.001 { path = path.subtracting(halo) }
+        if slash > 0.001 { path = path.union(stroke(line(slash), 16)) }
+        var t = CGAffineTransform(translationX: 128, y: 128).scaledBy(x: CGFloat(scale), y: CGFloat(scale))
+            .translatedBy(x: -128, y: -128)
+        return path.copy(using: &t) ?? path
     }
 
     switch style {
-    case .menuOff: return slashed(1)
-    case .slashing(let progress): return slashed(progress)
+    case .menuOff: return slashed(nil)
+    case .slashing(let ms): return slashed(ms)
     case .menuOn, .app: return awake
     }
 }
@@ -117,12 +138,12 @@ for (name, style) in [("MenuOn", Style.menuOn), ("MenuOff", Style.menuOff)] {
     write(render(style, px: 36, margin: 0.04), "Resources/\(name)@2x.png")
 }
 
-// Menu bar slash animation: frames 1...8 draw the slash in (played in reverse to take it out)
-let frameCount = 8
+// Menu bar slash animation: 30 frames, 17 ms apart (about 60 per second), played in reverse to turn on
+let frameCount = 30, frameMs = 17.0
 for i in 1...frameCount {
-    let progress = Double(i) / Double(frameCount + 1)
-    write(render(.slashing(progress), px: 18, margin: 0.04), "Resources/MenuFrame\(i).png")
-    write(render(.slashing(progress), px: 36, margin: 0.04), "Resources/MenuFrame\(i)@2x.png")
+    let t = Double(i) * frameMs
+    write(render(.slashing(t), px: 18, margin: 0.04), "Resources/MenuFrame\(i).png")
+    write(render(.slashing(t), px: 36, margin: 0.04), "Resources/MenuFrame\(i)@2x.png")
 }
 
 // App icon (.icns via iconset)

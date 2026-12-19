@@ -164,8 +164,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var shownOn: Bool?        // what the menu bar icon currently shows
     var animation: Timer?
 
-    /// Slash animation frames, thin to thick; empty if the images are missing (then we just swap icons).
-    lazy var frames: [NSImage] = (1...8).compactMap { NSImage(named: "MenuFrame\($0)") }.map {
+    /// Slash animation frames (30, about 17 ms apart), in drawing order; incomplete if the images are
+    /// missing, in which case we just swap icons.
+    static let frameCount = 30
+    lazy var frames: [NSImage] = (1...App.frameCount).compactMap { NSImage(named: "MenuFrame\($0)") }.map {
         $0.isTemplate = true
         $0.accessibilityDescription = "Noctowl"
         return $0
@@ -194,7 +196,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         animation = nil
         let previous = shownOn
         shownOn = on
-        guard let previous, previous != on, frames.count == 8,
+        guard let previous, previous != on, frames.count == App.frameCount,
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         else {
             item.button?.image = icon(on: on)
@@ -202,7 +204,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let sequence = on ? Array(frames.reversed()) : frames
         var step = 0
-        let timer = Timer(timeInterval: 0.03, repeats: true) { [weak self] timer in
+        let timer = Timer(timeInterval: 0.017, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
             if step < sequence.count {
                 self.item.button?.image = sequence[step]
