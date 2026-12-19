@@ -1,10 +1,11 @@
 #!/usr/bin/env swift
 // Generates Noctowl's icons: a crescent moon with an owl's eye in its hollow; slashed when disabled.
 //   swift scripts/make-icons.swift
-// Writes Resources/AppIcon.icns, Resources/MenuOn*.png, Resources/MenuOff*.png, images/icon.png
+// Writes Resources/AppIcon.icns, Resources/MenuOn*.png, Resources/MenuOff*.png,
+// Resources/MenuFrame1-8*.png (slash animation) and images/icon.png
 import AppKit
 
-enum Style { case app, menuOn, menuOff }
+enum Style: Equatable { case app, menuOn, menuOff, slashing(Double) }
 
 func rgb(_ hex: Int) -> CGColor {
     CGColor(red: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255,
@@ -32,18 +33,25 @@ func glyph(_ style: Style) -> CGPath {
     let moon = circle(142, 128, 128).subtracting(circle(217, 155, 100))
     // Awake: an owl's eye, a thin ring around a large pupil.
     let awake = moon.union(circle(190, 158, 40).subtracting(circle(190, 158, 30))).union(circle(190, 158, 19))
-    switch style {
-    case .menuOff:
-        // Disabled: the same icon with a diagonal slash, like macOS's own "slashed" symbols.
+
+    /// The same icon with a diagonal slash drawn `progress` of the way (0...1) from the top left
+    /// to the bottom right, with a gap cut around it, like macOS's own "slashed" symbols.
+    func slashed(_ progress: Double) -> CGPath {
+        let from = CGPoint(x: 28, y: 228), to = CGPoint(x: 228, y: 28)
+        let t = CGFloat(progress)
         let line = CGMutablePath()
-        line.move(to: CGPoint(x: 28, y: 228))
-        line.addLine(to: CGPoint(x: 228, y: 28))
+        line.move(to: from)
+        line.addLine(to: CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))
         func stroke(_ width: CGFloat) -> CGPath {
             line.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 4)
         }
         return awake.subtracting(stroke(16 + 2 * 9)).union(stroke(16))
-    case .menuOn, .app:
-        return awake
+    }
+
+    switch style {
+    case .menuOff: return slashed(1)
+    case .slashing(let progress): return slashed(progress)
+    case .menuOn, .app: return awake
     }
 }
 
@@ -53,7 +61,7 @@ func render(_ style: Style, px: Int, margin: CGFloat, palette: Int = selectedPal
                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     let s = CGFloat(px)
     let raw = glyph(style)
-    let b = raw.boundingBox
+    let b = glyph(.menuOn).boundingBox   // same reference for every state, so frames never jump
     let k = (1 - 2 * margin) * s / max(b.width, b.height)
     var t = CGAffineTransform(translationX: s / 2, y: s / 2).scaledBy(x: k, y: k)
         .translatedBy(x: -b.midX, y: -b.midY)
@@ -107,6 +115,14 @@ try? fm.createDirectory(atPath: "images", withIntermediateDirectories: true)
 for (name, style) in [("MenuOn", Style.menuOn), ("MenuOff", Style.menuOff)] {
     write(render(style, px: 18, margin: 0.04), "Resources/\(name).png")
     write(render(style, px: 36, margin: 0.04), "Resources/\(name)@2x.png")
+}
+
+// Menu bar slash animation: frames 1...8 draw the slash in (played in reverse to take it out)
+let frameCount = 8
+for i in 1...frameCount {
+    let progress = Double(i) / Double(frameCount + 1)
+    write(render(.slashing(progress), px: 18, margin: 0.04), "Resources/MenuFrame\(i).png")
+    write(render(.slashing(progress), px: 36, margin: 0.04), "Resources/MenuFrame\(i)@2x.png")
 }
 
 // App icon (.icns via iconset)

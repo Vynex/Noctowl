@@ -161,16 +161,60 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) { refresh() }
 
+    var shownOn: Bool?        // what the menu bar icon currently shows
+    var animation: Timer?
+
+    /// Slash animation frames, thin to thick; empty if the images are missing (then we just swap icons).
+    lazy var frames: [NSImage] = (1...8).compactMap { NSImage(named: "MenuFrame\($0)") }.map {
+        $0.isTemplate = true
+        $0.accessibilityDescription = "Noctowl"
+        return $0
+    }
+
+    func icon(on: Bool) -> NSImage? {
+        let image = NSImage(named: on ? "MenuOn" : "MenuOff")
+            ?? NSImage(systemSymbolName: on ? "moon.zzz.fill" : "moon.zzz", accessibilityDescription: "Noctowl")
+        image?.isTemplate = true
+        image?.accessibilityDescription = "Noctowl"
+        return image
+    }
+
     func refresh() {
         let on = sleepDisabled()
         toggle.state = on ? .on : .off
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         remove.isEnabled = hasPermission()
-        let image = NSImage(named: on ? "MenuOn" : "MenuOff")
-            ?? NSImage(systemSymbolName: on ? "moon.zzz.fill" : "moon.zzz", accessibilityDescription: "Noctowl")
-        image?.isTemplate = true
-        image?.accessibilityDescription = "Noctowl"
-        item.button?.image = image
+        show(on)
+    }
+
+    /// Shows the icon for `on`. When the state just changed, the slash draws itself in (turning off)
+    /// or out (turning on), like the system's own Bluetooth and Wi-Fi icons.
+    func show(_ on: Bool) {
+        animation?.invalidate()
+        animation = nil
+        let previous = shownOn
+        shownOn = on
+        guard let previous, previous != on, frames.count == 8,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        else {
+            item.button?.image = icon(on: on)
+            return
+        }
+        let sequence = on ? Array(frames.reversed()) : frames
+        var step = 0
+        let timer = Timer(timeInterval: 0.03, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            if step < sequence.count {
+                self.item.button?.image = sequence[step]
+                step += 1
+            } else {
+                self.item.button?.image = self.icon(on: on)
+                timer.invalidate()
+                self.animation = nil
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        animation = timer
     }
 
     @objc func toggleSleep() {
