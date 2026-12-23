@@ -24,7 +24,12 @@ Under the hood it toggles the system's `pmset disablesleep` setting, nothing mor
    developer account. Go to **System Settings → Privacy & Security**, scroll down, and click
    **Open Anyway** next to Noctowl (you only do this once). Or run this in Terminal:
    `xattr -dr com.apple.quarantine /Applications/Noctowl.app`
-1. Click the moon in the menu bar and choose **Keep my Mac Awake**
+1. Click the moon in the menu bar and choose **Keep My Mac Awake**
+   (or Option-click the icon to switch it without opening the menu)
+1. *Optional*: Choose **Keep My Mac Awake for 15 Minutes** to have it switch itself off. Change the
+   length, or make Option-click start this timer, in **Settings…**. If the lid is closed when time
+   runs out, your Mac goes to sleep, unless an external display is connected (you can change both
+   there)
 1. *Optional*: Choose **Open at Login**
 
 The first time you use the switch, Noctowl asks for permission. See the FAQs below.
@@ -33,6 +38,8 @@ The first time you use the switch, Noctowl asks for permission. See the FAQs bel
 
 - Please be careful: with this on, a closed Mac keeps running. In a bag it can get hot and drain
   the battery, so switch it off when you're done. The setting survives restarts.
+- A timer only runs while Noctowl does. Quitting ends it early. If Noctowl crashes, it turns the
+  setting off the next time it opens, if the time has passed.
 
 [download-latest]: ../../releases/latest
 
@@ -40,29 +47,23 @@ The first time you use the switch, Noctowl asks for permission. See the FAQs bel
 
 ### What permission is Noctowl asking for?
 
-Changing this setting needs administrator rights, so Noctowl offers two ways to grant them. Either
-way you do it once and it never asks again, even when it opens at login.
-
-- **Allow in System Settings (recommended):** switch Noctowl on under *Login Items → Background
-  App Activity*. This installs a small background helper that can do exactly one thing: turn this
-  setting on or off.
-- **Use Password:** type your Mac admin password once. This lets your user run only
-  `pmset disablesleep 0` and `pmset disablesleep 1` without a password.
+Changing this setting needs administrator rights. To grant them, switch Noctowl on under *Login
+Items → Background App Activity* when asked. You do this once, and it never asks again, even when
+it opens at login. This installs a small background helper that can do exactly one thing: turn this
+setting on or off.
 
 ### How can I take that permission away?
 
-Choose **Remove Permissions** in the menu. If you used the System Settings option, macOS also
-remembers your approval, so Noctowl then points you to *Login Items & Extensions* to switch it off.
+Choose **Remove Permissions** in the menu. macOS also remembers your approval, so Noctowl then
+points you to *Login Items & Extensions* to switch it off.
 
 ### Noctowl keeps asking for permission even though I switched it on
 
 This is a macOS quirk. Sometimes macOS keeps an app's background approval stuck in a "pending"
 state, so Noctowl looks switched on in Login Items & Extensions while macOS still says it needs
-approval. It's most common when an app has been replaced or rebuilt in place, and switching it off
-and on again doesn't always clear it.
+approval. It's most common when an app has been replaced or rebuilt in place.
 
-The reliable workaround is **Use Password** in the permission dialog, which doesn't depend on that
-approval.
+Try switching it off and on once more, then quit Noctowl and open it again.
 
 ## Building from source
 

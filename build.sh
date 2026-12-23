@@ -9,7 +9,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Library/
 
 for arch in arm64 x86_64; do
   T="$arch-apple-macosx13.0"
-  swiftc -O -swift-version 5 -target "$T" Sources/App/main.swift Sources/Shared/Protocol.swift \
+  swiftc -O -swift-version 5 -target "$T" Sources/App/main.swift Sources/App/Settings.swift Sources/Shared/Protocol.swift \
     -o "$OUT/tmp/app-$arch"
   swiftc -O -swift-version 5 -target "$T" Sources/Helper/main.swift Sources/Shared/Protocol.swift \
     -o "$OUT/tmp/helper-$arch"
